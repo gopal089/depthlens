@@ -1,0 +1,21 @@
+# Virtual environment (machine-specific, rebuild with: python3.12 -m venv .venv)
+.venv/
+
+# Python cache files (created automatically when Python runs)
+__pycache__/
+*.pyc
+
+# macOS Finder metadata
+.DS_Store
+
+# Model weights (large files, re-downloadable; GitHub rejects files > 100 MB)
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.onnx
+*.bin
+models/
+
+# Generated results (depth maps, meshes, etc.)
+outputs/
