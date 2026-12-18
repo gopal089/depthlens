@@ -7,3 +7,10 @@ transformers==5.27.1   # downloads Depth Anything V2 and its image preprocessor
 pillow==13.0.0         # opens and saves image files (PNG, JPG)
 numpy==2.5.5           # holds the depth map as a grid of numbers, saves .npy
 matplotlib==3.11.2     # "inferno" colormap for the colored depth preview
+
+# Step 2: depth map -> 3D point cloud
+# No new packages needed: it reuses numpy, pillow and matplotlib pinned above.
+# (The PLY file is written by hand with numpy.)
+# Optional, for `pointcloud.py --view`: open3d==0.20.0. It installs on Python 3.12 /
+# Apple Silicon but also needs Homebrew's libusb (`brew install libusb`), so it is
+# NOT pinned or required.
