@@ -1,3 +1,9 @@
-# Python packages DepthLens needs, one per line (e.g. torch==2.x.x).
-# Install them all with:  pip install -r requirements.txt
-# Empty for now: we add packages when we pick the depth model.
+# Python packages DepthLens needs, pinned to the versions we tested with.
+# Install them all with:  .venv/bin/pip install -r requirements.txt
+
+# Step 1: depth map from one photo
+torch==2.16.0          # runs the neural network (on the Mac GPU via "mps")
+transformers==5.27.1   # downloads Depth Anything V2 and its image preprocessor
+pillow==13.0.0         # opens and saves image files (PNG, JPG)
+numpy==2.5.5           # holds the depth map as a grid of numbers, saves .npy
+matplotlib==3.11.2     # "inferno" colormap for the colored depth preview
