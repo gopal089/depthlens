@@ -125,9 +125,14 @@ def write_usdz(mesh: dict, image_path: Path, usdz_path: Path) -> None:
     # right-handed with the camera looking down -Z. Flipping the sign of Z fixes
     # that without mirroring the picture.
     points = mesh["points"] * np.array([1, 1, -1], dtype=np.float32)
-    normals = vertex_normals(mesh["points"], mesh["faces"]) * np.array([1, 1, -1], dtype=np.float32)
-    # Negating one axis also reverses the winding; fix it by swapping two corners.
-    faces = mesh["faces"][:, [0, 2, 1]]
+    # The picture seen from the camera side is unchanged by flipping Z, so the
+    # counter-clockwise winding from build_grid_mesh stays correct: keep it as is.
+    # (An earlier version swapped two corners here, which turned every triangle
+    # inside-out and made the front black.)
+    faces = mesh["faces"]
+    # Normals are computed from the FINAL points + faces, so they always agree
+    # with the winding (right-hand rule: counter-clockwise -> normal toward viewer).
+    normals = vertex_normals(points, faces)
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -176,7 +181,11 @@ def write_usdz(mesh: dict, image_path: Path, usdz_path: Path) -> None:
         tex.CreateInput("wrapT", Sdf.ValueTypeNames.Token).Set("clamp")
         tex_rgb = tex.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
 
-        surface.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tex_rgb)
+        # The photo already contains its own lighting, so show it "as is":
+        # emissive = the texture (self-lit, ignores scene lights), diffuse = black
+        # (so lights don't add a second layer of shading on top).
+        surface.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tex_rgb)
+        surface.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.0, 0.0, 0.0))
         material.CreateSurfaceOutput().ConnectToSource(surface.ConnectableAPI(), "surface")
         UsdShade.MaterialBindingAPI.Apply(usd_mesh.GetPrim()).Bind(material)
 
