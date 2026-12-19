@@ -4,13 +4,12 @@
 //
 //  Step 6 Part B, stages (a)+(b): load the bundled photo, run the Core ML depth model
 //  on it, build the mesh, and PRINT the results (Xcode console) next to Python.
-//  Nothing is drawn yet; that comes in stage (c).
+//  Runs only when the app is launched with the argument -selfCheck (see ContentView).
 //
 
 import CoreGraphics
 import CoreML
 import Foundation
-import ImageIO  // reads image files into a CGImage, pixel for pixel
 
 nonisolated enum DepthSelfCheck {
     static let photoName = "home_office"
@@ -29,7 +28,7 @@ nonisolated enum DepthSelfCheck {
     static func run() async {
         log("---- Depth self-check (stage a) ----")
         do {
-            guard let photo = loadBundledPhoto() else {
+            guard let photo = BundledPhoto.load(photoName) else {
                 log("ERROR: \(photoName).png not found in the app bundle")
                 return
             }
@@ -91,12 +90,6 @@ nonisolated enum DepthSelfCheck {
         log("---- end of self-check ----")
     }
 
-    /// Reads the photo from the app bundle exactly as stored (no screen scaling).
-    static func loadBundledPhoto() -> CGImage? {
-        guard let url = Bundle.main.url(forResource: photoName, withExtension: "png"),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
-    }
 
     private static func name(of units: MLComputeUnits) -> String {
         switch units {
