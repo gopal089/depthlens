@@ -26,6 +26,9 @@ nonisolated struct DepthMap: Sendable {
     var max: Float { values.max() ?? 0 }
     var mean: Float { values.isEmpty ? 0 : values.reduce(0, +) / Float(values.count) }
 
+    /// True when every value is the same (for example all zeros): never a real photo.
+    var isFlat: Bool { !(max > min) }
+
     /// The value at one pixel (row 0 = top of the photo).
     func value(row: Int, col: Int) -> Float { values[row * width + col] }
 }
@@ -33,13 +36,13 @@ nonisolated struct DepthMap: Sendable {
 nonisolated enum DepthError: LocalizedError {
     case modelNotInBundle
     case unexpectedModel(String)
-    case flatOutput(Float)
+    case flatOutput(value: Float, computeUnits: String)
 
     var errorDescription: String? {
         switch self {
-        case .flatOutput(let value):
-            return "The model returned the same depth (\(value)) for every pixel. "
-                + "This happened in the simulator with GPU compute units; try .cpuOnly."
+        case .flatOutput(let value, let units):
+            return "The model returned the same depth (\(value)) for every pixel, "
+                + "even with \(units)."
         case .modelNotInBundle:
             return "DepthAnythingV2Small.mlmodelc is missing from the app bundle."
         case .unexpectedModel(let detail):
@@ -53,37 +56,42 @@ nonisolated enum DepthError: LocalizedError {
 actor DepthEstimator {
     static let modelName = "DepthAnythingV2Small"
 
-    /// Which chips Core ML may use.
-    /// - Simulator: CPU only. Tested on the visionOS 27.3 simulator: .cpuOnly and
-    ///   .cpuAndNeuralEngine gave correct depth, but .cpuAndGPU and .all returned
-    ///   ALL ZEROS (the simulator's GPU path). The simulator has no Neural Engine.
-    /// - Headset: .all, so Core ML can use the Neural Engine. Not yet tested on a
-    ///   device; the flat-output check in `estimate` would catch the same failure.
-    static var recommendedComputeUnits: MLComputeUnits {
-        #if targetEnvironment(simulator)
-        return .cpuOnly
-        #else
-        return .all
-        #endif
-    }
+    /// The setting we ask for first: .all lets Core ML pick CPU, GPU or Neural Engine.
+    /// The same on the simulator and the headset, so both run the same code path.
+    static let preferredComputeUnits: MLComputeUnits = .all
 
-    private let model: MLModel
+    /// Tested on the visionOS 27.3 simulator: .cpuOnly and .cpuAndNeuralEngine gave
+    /// correct depth, but .cpuAndGPU and .all returned ALL ZEROS (the simulator's GPU
+    /// path). So when the output is flat, `estimate` reloads the model with .cpuOnly
+    /// and tries once more. On a headset .all is expected to work (not yet tested).
+    static let fallbackComputeUnits: MLComputeUnits = .cpuOnly
+
+    private var model: MLModel
     private let imageConstraint: MLImageConstraint  // the size/format the model wants
+
+    /// Which setting produced the last result (changes to .cpuOnly after a fallback).
+    private(set) var activeComputeUnits: MLComputeUnits
+    /// True once `estimate` has switched to `fallbackComputeUnits`.
+    private(set) var usedFallback = false
 
     /// Loads the model. Xcode compiles the .mlpackage into a .mlmodelc folder
     /// inside the app; we load that compiled version.
-    init(computeUnits: MLComputeUnits = DepthEstimator.recommendedComputeUnits) async throws {
-        guard let url = Bundle.main.url(forResource: Self.modelName, withExtension: "mlmodelc") else {
-            throw DepthError.modelNotInBundle
-        }
-        let configuration = MLModelConfiguration()
-        configuration.computeUnits = computeUnits
-        model = try await MLModel.load(contentsOf: url, configuration: configuration)
-
+    init(computeUnits: MLComputeUnits = DepthEstimator.preferredComputeUnits) async throws {
+        model = try await Self.loadModel(computeUnits)
+        activeComputeUnits = computeUnits
         guard let constraint = model.modelDescription.inputDescriptionsByName["image"]?.imageConstraint else {
             throw DepthError.unexpectedModel("no image input called \"image\"")
         }
         imageConstraint = constraint
+    }
+
+    private static func loadModel(_ computeUnits: MLComputeUnits) async throws -> MLModel {
+        guard let url = Bundle.main.url(forResource: modelName, withExtension: "mlmodelc") else {
+            throw DepthError.modelNotInBundle
+        }
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = computeUnits
+        return try await MLModel.load(contentsOf: url, configuration: configuration)
     }
 
     /// The model's input size (518 x 518).
@@ -91,8 +99,32 @@ actor DepthEstimator {
         (imageConstraint.pixelsWide, imageConstraint.pixelsHigh)
     }
 
-    /// Photo in, depth map out.
+    /// Photo in, depth map out. If the output is flat (all the same value), retry
+    /// ONCE with .cpuOnly and remember that, instead of failing straight away.
     func estimate(_ image: CGImage) async throws -> DepthMap {
+        let depth = try await predict(image)
+        guard depth.isFlat else { return depth }
+
+        let tried = Self.name(of: activeComputeUnits)
+        guard activeComputeUnits != Self.fallbackComputeUnits else {
+            throw DepthError.flatOutput(value: depth.min, computeUnits: tried)
+        }
+        print("[DepthLens] Core ML output was flat (all \(depth.min)) with \(tried); "
+              + "retrying once with \(Self.name(of: Self.fallbackComputeUnits))")
+        model = try await Self.loadModel(Self.fallbackComputeUnits)
+        activeComputeUnits = Self.fallbackComputeUnits
+        usedFallback = true
+
+        let retry = try await predict(image)
+        guard !retry.isFlat else {
+            throw DepthError.flatOutput(value: retry.min, computeUnits: Self.name(of: activeComputeUnits))
+        }
+        print("[DepthLens] Fallback worked: using \(Self.name(of: activeComputeUnits)) from now on")
+        return retry
+    }
+
+    /// One prediction with the current model.
+    private func predict(_ image: CGImage) async throws -> DepthMap {
         // 1. Turn the photo into the model's input. Core ML resizes it to 518x518;
         //    .scaleFill = stretch to fill (like Python's plain resize, no cropping).
         let input = try MLFeatureValue(
@@ -119,18 +151,21 @@ actor DepthEstimator {
         }
 
         // 4. Float16 -> Float, so later maths (distance, 3D points) uses 32-bit floats.
-        let depth = DepthMap(
+        return DepthMap(
             width: shaped.shape[2],
             height: shaped.shape[1],
             values: shaped.scalars.map { Float($0) }
         )
+    }
 
-        // 5. Safety check: a real photo never gives the same depth everywhere. In the
-        //    visionOS simulator the GPU path returned all zeros (see
-        //    `recommendedComputeUnits`); refuse such output instead of passing it on.
-        guard depth.max > depth.min else {
-            throw DepthError.flatOutput(depth.min)
+    /// Readable name for logs and the on-screen caption.
+    nonisolated static func name(of units: MLComputeUnits) -> String {
+        switch units {
+        case .cpuOnly: return ".cpuOnly"
+        case .cpuAndGPU: return ".cpuAndGPU"
+        case .cpuAndNeuralEngine: return ".cpuAndNeuralEngine"
+        case .all: return ".all"
+        @unknown default: return "unknown"
         }
-        return depth
     }
 }

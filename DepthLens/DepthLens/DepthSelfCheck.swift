@@ -4,13 +4,15 @@
 //
 //  Step 6 Part B, stages (a)+(b): load the bundled photo, run the Core ML depth model
 //  on it, build the mesh, and PRINT the results (Xcode console) next to Python.
-//  Runs only when the app is launched with the argument -selfCheck (see ContentView).
+//  Runs only in DEBUG builds, and only when the app is launched with the argument
+//  -selfCheck (see ContentView). Release builds do not contain this code at all.
 //
 
 import CoreGraphics
 import CoreML
 import Foundation
 
+#if DEBUG  // compiled into Debug builds only
 nonisolated enum DepthSelfCheck {
     static let photoName = "home_office"
     static let timedRuns = 5
@@ -37,7 +39,7 @@ nonisolated enum DepthSelfCheck {
             let clock = ContinuousClock()
 
             // 1. Load the model (Core ML prepares it for the chip here).
-            let units = DepthEstimator.recommendedComputeUnits
+            let units = DepthEstimator.preferredComputeUnits
             var estimator: DepthEstimator?
             let loadTime = try await clock.measure {
                 estimator = try await DepthEstimator(computeUnits: units)
@@ -62,11 +64,15 @@ nonisolated enum DepthSelfCheck {
             // 4. Report.
             let center = depth.value(row: depth.height / 2, col: depth.width / 2)
             let topLeft = depth.value(row: 0, col: 0)
+            let active = await estimator.activeComputeUnits
+            let fellBack = await estimator.usedFallback
+            log("Compute units used: \(name(of: active))"
+                + (fellBack ? " (fallback: \(name(of: units)) gave flat output)" : ""))
             log("Depth map: \(depth.width)x\(depth.height), read as Float16 -> Float")
             log("Swift : " + String(format: "min %.4f  max %.4f  mean %.4f  center %.4f  top-left %.4f",
                                     depth.min, depth.max, depth.mean, center, topLeft))
             log("Python: \(pythonReference)")
-            log("First prediction: \(ms(firstTime)) [\(timingLabel)]")
+            log("First prediction: \(ms(firstTime))" + (fellBack ? " (includes the fallback reload + retry)" : "") + " [\(timingLabel)]")
             log("Median of \(timedRuns) more: \(ms(median)) [\(timingLabel)]")
 
             // 5. Stage (b): build the mesh from the app's own 518x518 depth map.
@@ -90,16 +96,7 @@ nonisolated enum DepthSelfCheck {
         log("---- end of self-check ----")
     }
 
-
-    private static func name(of units: MLComputeUnits) -> String {
-        switch units {
-        case .cpuOnly: return ".cpuOnly"
-        case .cpuAndGPU: return ".cpuAndGPU"
-        case .cpuAndNeuralEngine: return ".cpuAndNeuralEngine"
-        case .all: return ".all"
-        @unknown default: return "unknown"
-        }
-    }
+    private static func name(of units: MLComputeUnits) -> String { DepthEstimator.name(of: units) }
 
     private static func ms(_ d: Duration) -> String {
         let c = d.components
@@ -111,3 +108,4 @@ nonisolated enum DepthSelfCheck {
         print("[DepthLens] \(message)")
     }
 }
+#endif

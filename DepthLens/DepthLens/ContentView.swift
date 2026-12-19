@@ -9,7 +9,7 @@
 //
 //  Launch arguments (handy for testing from the command line):
 //    -prebuilt    start on the prebuilt .usdz
-//    -selfCheck   also run DepthSelfCheck and print depth/mesh stats to the console
+//    -selfCheck   (Debug builds only) also print depth/mesh stats to the console
 //
 
 import SwiftUI     // Apple's UI framework: views, layout, state, gestures
@@ -54,6 +54,7 @@ struct ContentView: View {
                     if source == .generated, !generated.statusText.isEmpty {
                         Text(generated.statusText)
                             .font(.caption)
+                            .multilineTextAlignment(.center)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -62,11 +63,15 @@ struct ContentView: View {
         // Start the in-app pipeline as soon as the view appears (whichever scene is
         // shown), so switching to "Generated" is instant once it is ready.
         .task { await generated.buildIfNeeded() }
+        #if DEBUG
+        // Debug builds only, and only with the -selfCheck launch argument:
+        // print the stage (a)/(b) numbers to the console. Normal launches skip it.
         .task {
             if ProcessInfo.processInfo.arguments.contains("-selfCheck") {
                 await DepthSelfCheck.run()
             }
         }
+        #endif
     }
 
     // MARK: - Generated scene (RealityView)

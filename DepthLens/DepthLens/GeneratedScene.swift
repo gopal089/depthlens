@@ -70,10 +70,20 @@ final class GeneratedScene {
     private(set) var statusText = ""
 
     #if targetEnvironment(simulator)
-    private let timingLabel = "simulator-only"
+    private let device = "simulator-only"
     #else
-    private let timingLabel = "device"
+    private let device = "device"
     #endif
+    #if DEBUG
+    private var timingLabel: String { device + ", Debug build" }
+    #else
+    private var timingLabel: String { device + ", Release build" }
+    #endif
+
+    /// Always US-English grouping (130,049), whatever the Mac's or headset's region is.
+    private static func count(_ n: Int) -> String {
+        n.formatted(.number.locale(Locale(identifier: "en_US")))
+    }
 
     func buildIfNeeded() async {
         guard state == .idle else { return }
@@ -111,8 +121,12 @@ final class GeneratedScene {
             meshExtents = meshData.extents
             state = .ready
 
-            statusText = "Depth \(ms(depthTime)) · mesh \(ms(meshTime)) (\(timingLabel)) · "
-                + "\(mesh.vertexCount.formatted()) vertices · \(mesh.triangleCount.formatted()) triangles · "
+            let active = await estimator.activeComputeUnits
+            let fellBack = await estimator.usedFallback
+            let units = DepthEstimator.name(of: active)
+                + (fellBack ? " (fallback from \(DepthEstimator.name(of: DepthEstimator.preferredComputeUnits)))" : "")
+            statusText = "Depth \(ms(depthTime)) · mesh \(ms(meshTime)) (\(timingLabel)) · Core ML \(units)\n"
+                + "\(Self.count(mesh.vertexCount)) vertices · \(Self.count(mesh.triangleCount)) triangles · "
                 + String(format: "%.2f %% cut", mesh.cutPercent)
             print("[DepthLens] Generated scene ready: \(statusText)")
         } catch {
