@@ -18,6 +18,9 @@ __pycache__/
 *.onnx
 *.bin
 models/
+# Exception: the app ships its Core ML model (int8 weights, ~25 MB, under GitHub's
+# 50 MB warning). Without this line the "*.bin" rule above would drop weight.bin.
+!DepthLens/DepthLens/CoreML/**/*.bin
 
 # Generated results (depth maps, meshes, etc.)
 outputs/

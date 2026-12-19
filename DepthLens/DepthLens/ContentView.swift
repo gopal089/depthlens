@@ -72,6 +72,12 @@ struct ContentView: View {
                     angleAtDragStart = angle
                 }
         )
+        // Step 6 Part B, stage (a): when the view appears, run the Core ML depth
+        // model on the bundled photo once and print the results to the console.
+        // The heavy work happens inside the DepthEstimator actor, off the main thread.
+        .task {
+            await DepthSelfCheck.run()
+        }
     }
 }
 
