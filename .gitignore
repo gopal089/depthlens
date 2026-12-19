@@ -29,3 +29,6 @@ outputs/
 xcuserdata/
 build/
 DerivedData/
+
+# My overnight work log (personal notes, not part of the project)
+OVERNIGHT_LOG.md
