@@ -19,3 +19,11 @@ models/
 
 # Generated results (depth maps, meshes, etc.)
 outputs/
+
+# Claude Code local settings (machine-specific)
+.claude/
+
+# Xcode: personal UI state, and build products (always re-creatable)
+xcuserdata/
+build/
+DerivedData/
