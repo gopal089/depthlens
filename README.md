@@ -20,7 +20,8 @@ flowchart LR
 
     B -. Core ML path .-> H[convert_coreml.py<br/>.mlpackage, float16 / int8]
     H -. validate + benchmark .-> I[validate_coreml.py<br/>benchmark_coreml.py]
-    H -. in progress, branch part-b-coreml-app .-> G
+    H -. int8 model bundled in the app .-> J[In the app: Core ML depth<br/>→ Swift mesh → RealityKit]
+    J --> G
 ```
 
 1. **Depth** (`src/depth.py`): Depth Anything V2 Small (Hugging Face
@@ -33,12 +34,14 @@ flowchart LR
    square becomes two triangles; triangles whose corners differ in depth by more
    than 15 % are cut, so separate objects are not joined by stretched "rubber
    sheets". The photo is the texture, shown unlit. Exported as `.usdz`.
-4. **visionOS app** (`DepthLens/`): shows the `.usdz` in a volumetric window; drag
-   to rotate.
-5. **Core ML** (`src/convert_coreml.py` etc.): the depth model converted to a
+4. **Core ML** (`src/convert_coreml.py` etc.): the depth model converted to a
    Core ML `.mlpackage`, checked against PyTorch and benchmarked on the Mac.
-   Running it *inside* the app is work in progress on the branch
-   `part-b-coreml-app` (see Limitations).
+5. **visionOS app** (`DepthLens/`): makes the 3D scene by itself. It runs the
+   bundled int8 Core ML model on the bundled photo (`DepthEstimator.swift`), builds
+   the mesh in Swift with the same maths and constants as Python
+   (`DepthMesh.swift`, off the main thread), and shows it in a volumetric window with
+   the photo as an unlit texture (`GeneratedScene.swift`). A switch at the bottom
+   shows the Python-made `.usdz` instead, for comparison. Drag to rotate.
 
 ## Demo
 
@@ -65,7 +68,43 @@ All numbers are for `samples/home_office.png` (554×554) on an Apple M5 Mac
 
 The Core ML and PyTorch Mac timings above were measured the same way (same input
 size, warm-up, 50 runs), so they can be compared with each other. They are **not**
-comparable with the simulator timings mentioned under Limitations.
+comparable with the simulator timings below.
+
+### Part B: the pipeline inside the visionOS app
+
+**Swift mesh vs Python mesh, same input.** Both were given the *same* 554×554 depth
+map (`outputs/home_office_depth.npy`, exported by `src/export_depth_raw.py`); the
+Swift test `DepthMeshTests` compares the results.
+
+| Same 554×554 depth map | Vertices | Triangles | Triangles cut |
+|---|---|---|---|
+| Python (`src/mesh.py`) | 76,402 | 149,177 | 3,175 of 152,352 (2.08 %) |
+| Swift (`DepthMesh.swift`) | 76,402 | 149,177 | 3,175 of 152,352 (2.08 %) |
+
+Identical counts; the first and last triangles are the same, and the 3D points agree
+to within 0.00001.
+
+**The app's own result (shown separately, not comparable 1:1).** In the app, Core ML
+returns a 518×518 depth map (the model's fixed input size), not 554×554. With stride
+2 that is a 259×259 grid instead of 277×277, so there are fewer vertices. The depth
+values also differ slightly (min/max/mean within 0.5–0.7 % of Python for the same
+model), because Core ML shrinks the photo to 518×518 with a different resize filter
+than Python's PIL.
+
+| App, 518×518 depth map | Vertices | Triangles | Triangles cut |
+|---|---|---|---|
+| visionOS app | 66,900 | 130,049 | 3,079 of 133,128 (2.31 %) |
+
+**Simulator timings: simulator-only, Debug build.** Measured in the visionOS 27.3
+simulator on an Apple M5 Mac. Core ML runs on the Mac's CPU there (`.cpuOnly`, see
+Limitations). These are **not** headset timings and **not** comparable with the Mac
+benchmarks above.
+
+| Step (simulator-only, Debug build) | Time |
+|---|---|
+| Core ML depth, median of 5 runs after the first | 552 ms |
+| Core ML depth, first run on launch (incl. the `.all` attempt, model reload and `.cpuOnly` retry) | 1,506 ms |
+| Mesh build in Swift (off the main thread) | 97–138 ms |
 
 ## Limitations
 
@@ -78,14 +117,17 @@ comparable with the simulator timings mentioned under Limitations.
   an object is missing (holes where triangles were cut).
 - **Simulator only.** The app has only been run in the visionOS 27.3 simulator,
   never on a real Vision Pro.
-- **Core ML in the simulator (branch `part-b-coreml-app`).** In the simulator, Core
-  ML with GPU compute units (`.all`, `.cpuAndGPU`) returned all zeros, so the app
-  uses CPU-only there. The headset path (`.all`, which may use the Neural Engine) is
-  untested.
-- **Simulator timings are not comparable.** Core ML CPU-only timings in the
-  simulator (about 0.55 s per depth map) run on the Mac's CPU through the simulator.
-  They cannot be compared with the PyTorch GPU (mps) timing above, nor with a
-  headset.
+- **Core ML GPU path in the simulator returns zeros.** In the visionOS 27.3
+  simulator, Core ML with `.all` or `.cpuAndGPU` returned a depth map of all zeros.
+  The app asks for `.all`; when the output is flat (all one value) it automatically
+  retries once with `.cpuOnly`, logs it, and shows it in the on-screen caption. So in
+  the simulator the app effectively runs CPU-only. On a headset the same code asks
+  for `.all` (which may use the Neural Engine); **whether that works there is
+  untested.**
+- **Simulator timings are not comparable.** The in-app timings (about 0.55 s per
+  depth map, Debug build) run on the Mac's CPU through the simulator. They cannot be
+  compared with the PyTorch GPU (mps) or Core ML Neural Engine timings measured on
+  the Mac, nor with a headset.
 - **Square input.** The Core ML model takes a fixed 518×518 image; non-square
   photos are stretched.
 
@@ -120,8 +162,12 @@ python3.12 -m venv .venv-coreml
 
 ### 3. visionOS app (Xcode 27.3, visionOS 27.3 simulator)
 
-The app shows `DepthLens/DepthLens/Resources/home_office.usdz`. After re-running
-`src/mesh.py`, copy the new file there:
+The app makes its scene from `DepthLens/DepthLens/Resources/home_office.png` with the
+bundled model `DepthLens/DepthLens/CoreML/DepthAnythingV2Small.mlpackage` (the int8
+model from step 2, about 25 MB, committed). The switch at the bottom shows
+"Generated (Core ML)" or "Prebuilt .usdz". The prebuilt one is
+`DepthLens/DepthLens/Resources/home_office.usdz`; after re-running `src/mesh.py`,
+copy the new file there:
 
 ```bash
 cp outputs/home_office.usdz DepthLens/DepthLens/Resources/home_office.usdz
@@ -132,6 +178,26 @@ simulator and press Run, or build from the command line:
 
 ```bash
 xcodebuild -project DepthLens/DepthLens.xcodeproj -scheme DepthLens -destination 'platform=visionOS Simulator,name=Apple Vision Pro,OS=27.3' build
+```
+
+Run the Swift tests (mesh parity with Python, Core ML fallback):
+
+```bash
+xcodebuild test -project DepthLens/DepthLens.xcodeproj -scheme DepthLens -destination 'platform=visionOS Simulator,name=Apple Vision Pro,OS=27.3'
+```
+
+The parity test reads fixtures made by `src/export_depth_raw.py`; re-run it after
+changing the Python mesh code:
+
+```bash
+.venv/bin/python src/export_depth_raw.py
+```
+
+Debug builds can print the depth and mesh numbers to the console when launched with
+`-selfCheck` (add it in Xcode under Scheme → Run → Arguments, or after installing):
+
+```bash
+xcrun simctl launch --console-pty booted com.gopal.DepthLens -selfCheck
 ```
 
 ## Tech stack
@@ -145,9 +211,8 @@ xcodebuild -project DepthLens/DepthLens.xcodeproj -scheme DepthLens -destination
 
 ## What I'd do next
 
-- Finish running the Core ML model inside the app and building the mesh in Swift
-  (branch `part-b-coreml-app`), so any photo can be turned into 3D on the device.
-- Test on a real Vision Pro and measure the Neural Engine path there.
+- Test on a real Vision Pro: check that `.all` (Neural Engine) gives correct depth
+  there, and measure it.
 - Let the user pick their own photo, and handle non-square photos without
   stretching.
 - Try a metric-depth model so distances are in real metres.
