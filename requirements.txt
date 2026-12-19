@@ -18,3 +18,6 @@ matplotlib==3.11.2     # "inferno" colormap for the colored depth preview
 # Step 3: depth map -> textured mesh -> .usdz
 usd-core==26.11        # Pixar's OpenUSD (the `pxr` module): builds the scene and zips it into a .usdz
 # Mesh building and the PNG preview reuse numpy, pillow and matplotlib pinned above.
+
+# Step 6: Core ML conversion runs in a SEPARATE environment (.venv-coreml), because
+# coremltools needs an older torch. Its packages are pinned in requirements-coreml.txt.

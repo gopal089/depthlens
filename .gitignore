@@ -1,5 +1,7 @@
 # Virtual environment (machine-specific, rebuild with: python3.12 -m venv .venv)
 .venv/
+# Separate environment for Core ML conversion (coremltools needs an older torch)
+.venv-coreml/
 
 # Python cache files (created automatically when Python runs)
 __pycache__/

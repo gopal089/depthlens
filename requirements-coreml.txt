@@ -1,0 +1,16 @@
+# Packages for the SEPARATE Core ML conversion environment (Step 6), pinned to the
+# versions we tested with. This is NOT the main .venv (see requirements.txt).
+#
+# Why separate? coremltools 9.0 is tested with torch 2.7.0, but the main pipeline uses
+# torch 2.16. Keeping them apart means the main pipeline never has to downgrade.
+#
+# Create and install it with:
+#   python3.12 -m venv .venv-coreml
+#   .venv-coreml/bin/pip install -r requirements-coreml.txt
+
+coremltools==9.0       # converts the traced PyTorch model to a Core ML .mlpackage, runs it on macOS
+torch==2.7.0           # the newest torch coremltools 9.0 is tested with (2.7.1 prints a warning)
+transformers==5.27.1   # loads Depth Anything V2 (same version as the main .venv)
+numpy==2.3.5           # NOT 2.5: numpy 2.5 makes int(one_element_array) an error, which breaks the converter
+pillow==13.0.0         # opens and resizes the photo for validation / benchmark
+matplotlib==3.11.2     # side-by-side comparison image
