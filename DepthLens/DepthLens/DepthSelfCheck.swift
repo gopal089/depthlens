@@ -2,8 +2,8 @@
 //  DepthSelfCheck.swift
 //  DepthLens
 //
-//  Step 6 Part B, stage (a): load the bundled photo, run the Core ML depth model
-//  on it and PRINT the results (Xcode console), next to the Python reference.
+//  Step 6 Part B, stages (a)+(b): load the bundled photo, run the Core ML depth model
+//  on it, build the mesh, and PRINT the results (Xcode console) next to Python.
 //  Nothing is drawn yet; that comes in stage (c).
 //
 
@@ -69,6 +69,22 @@ nonisolated enum DepthSelfCheck {
             log("Python: \(pythonReference)")
             log("First prediction: \(ms(firstTime)) [\(timingLabel)]")
             log("Median of \(timedRuns) more: \(ms(median)) [\(timingLabel)]")
+
+            // 5. Stage (b): build the mesh from the app's own 518x518 depth map.
+            //    Task.detached always runs away from the main thread.
+            let (mesh, meshTime, onMain) = await Task.detached(priority: .userInitiated) {
+                let clock = ContinuousClock()
+                var built: MeshData?
+                let time = clock.measure {
+                    let z = DepthMesh.distances(from: depth.values)
+                    built = DepthMesh.build(distances: z, width: depth.width, height: depth.height)
+                }
+                return (built!, time, pthread_main_np() != 0)
+            }.value
+            log("Mesh from app depth (\(depth.width)x\(depth.height)): \(mesh.vertexCount) vertices, "
+                + "\(mesh.triangleCount) triangles, \(mesh.cutTriangles) of \(mesh.totalTriangles) cut "
+                + String(format: "(%.2f %%)", mesh.cutPercent))
+            log("Mesh built in \(ms(meshTime)), on main thread: \(onMain) [\(timingLabel)]")
         } catch {
             log("ERROR: \(error.localizedDescription)")
         }
