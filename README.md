@@ -4,8 +4,9 @@
 
 ## Why I built this
 
-> **TODO (Gopal, please rewrite in your own words):** what problem or curiosity led
-> you here, and what you wanted to learn.
+I wanted a project that brings together two things I had never worked on: AI and 3D. I was also curious about Apple Vision Pro. How does a headset show a scene you can look around in, and could one ordinary photo be enough to make one?
+
+DepthLens was my way to find out. I built it step by step to learn the whole path from a photo to a 3D scene: how a depth model guesses distance from a single image, how depth turns into 3D points, how points become a mesh, and how to run the same model on Apple chips (Core ML) and inside a web browser.
 
 ## How it works
 
@@ -255,4 +256,30 @@ for hosting it on Render.
 
 ## Results and lessons
 
-> **TODO (Gopal):** what worked well, what didn't, and what you learned.
+**What worked well**
+
+- **Same result in three languages.** Python, Swift and JavaScript build exactly the same mesh from the same depth map: 76,402 vertices, 149,177 triangles, 3,175 cut. Tests check this.
+- **A smaller model with almost no loss.** Converting the model to Core ML with int8 weights halved its size (49.6 MB to 25.1 MB) while staying almost identical to PyTorch (Pearson r 0.99994), at 44.7 ms per photo on the Neural Engine.
+- **AI in the browser.** The web demo runs the same model on the visitor's own device, and its depth matches Python closely (correlation 0.9997 on WebGPU).
+
+**What didn't work, or is still limited**
+
+- **One photo can't see behind things.** Turning the scene opens gaps behind objects. The web demo limits how far you can turn and fills gaps with a blurred guess, but that fill is invented, not real data.
+- **Simulator problems.** In the visionOS simulator, Core ML on the GPU returned all zeros, so the app falls back to the CPU there. It has not been tested on a real headset.
+- **Depth is only relative.** The model knows what is nearer or farther, not real distances, so flat walls can come out slightly curved.
+
+**What I learned**
+
+- **Check with numbers, not just by eye.** Matching vertex and triangle counts across languages caught mistakes a screenshot would hide. For example, saving the depth map as 16-bit instead of 32-bit changed the mesh by 2 triangles.
+- **Small geometry details matter.** Putting a triangle's corners in the wrong order made the mesh face inwards, so it looked inside-out until I fixed the order.
+- **Shrinking a model can be almost free.** Storing weights as int8 instead of float16 cut the size in half with almost no change in output.
+- **Plan for hardware that fails.** Not every browser has WebGPU. When WebGPU failed to start, it also broke the fallback in the same background worker; starting a fresh worker fixed it.
+- **Be honest about limits.** The demo labels simulator footage as simulator footage and explains the gaps, so nobody mistakes a limit for a bug.
+
+## License
+
+- **Code:** MIT, see [`LICENSE`](LICENSE).
+- **Model:** [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small)
+  by the Depth Anything team, licensed under
+  [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0). This also covers the
+  converted Core ML copy in this repository.
