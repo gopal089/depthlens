@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>DepthLens: a 3D scene from one photo</title>
+    <meta name="description" content="Turn one photo into a 3D scene you can rotate. It runs in your browser, and your photo never leaves your device." />
+    <meta name="theme-color" content="#c3c8c6" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2322292c'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23c3c8c6'/%3E%3Crect x='15' y='1' width='2' height='6' fill='%23f2c12e'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/sample/home_office_depth_554x554.f32" as="fetch" crossorigin />
+    <link rel="preload" href="/sample/home_office.png" as="fetch" crossorigin />
+  </head>
+  <body>
+    <main id="stage">
+      <div id="view"><canvas id="scene" tabindex="0" aria-label="3D scene made from a photo. Drag or use the arrow keys to rotate, scroll or use plus and minus to zoom."></canvas></div>
+
+      <header>
+        <h1>DepthLens</h1>
+        <p>One photo, turned into a 3D scene. Drag to rotate, <span class="mouse">scroll</span><span class="touch">pinch</span> to zoom.</p>
+      </header>
+      <button id="how" class="quiet" type="button">How it works</button>
+
+      <p id="gap-note">Blurred areas are parts the camera never saw.</p>
+
+      <div id="status" role="status" hidden>
+        <p id="status-text"></p>
+        <progress id="progress" max="1" hidden></progress>
+      </div>
+    </main>
+
+    <section id="barrel" aria-label="Controls">
+      <div class="ring">
+        <label for="strength">Depth strength</label>
+        <input id="strength" type="range" min="0" max="2" step="0.01" value="1" list="marks" />
+        <datalist id="marks"><option value="0"></option><option value="1"></option><option value="2"></option></datalist>
+        <div class="scale" aria-hidden="true"><span>Flat</span><span>Normal</span><span>Double</span></div>
+      </div>
+
+      <div class="actions">
+        <button id="depth-toggle" type="button" aria-pressed="false">Show depth map</button>
+        <button id="download" type="button">Download 3D model (.glb)</button>
+        <button id="upload" class="primary" type="button">Try your own photo</button>
+        <input id="file" type="file" accept="image/*" hidden />
+      </div>
+
+      <p class="notes">
+        <strong>Your photo never leaves your device.</strong>
+        <span id="engine">Checking what this device can run…</span>
+        <button id="sample" class="link" type="button" hidden>Back to the sample photo</button>
+      </p>
+    </section>
+
+    <dialog id="how-dialog" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <ol>
+        <li><strong>Estimate depth.</strong> A small AI model, Depth Anything V2, looks at the photo and guesses which parts are near and which are far. It runs in this browser tab.</li>
+        <li><strong>Move pixels into 3D.</strong> Each pixel slides out along the line the camera saw it on, to its estimated distance.</li>
+        <li><strong>Join and cut.</strong> Neighbouring points become triangles. Where the distance jumps by more than 15%, the triangle is cut, so a chair does not smear into the wall behind it.</li>
+      </ol>
+      <p>Distances are relative, not metres, and the camera angle is assumed to be 60°. One photo cannot show what is behind things, so when you turn the scene those parts are filled with a blurred guess. The downloaded 3D model leaves them open.</p>
+      <p>The sample's depth was computed in advance so it opens straight away. For your own photo, your browser downloads the model from Hugging Face (27 to 99 MB, depending on your device) and the engine that runs it from jsDelivr. They come to you; your photo is not sent anywhere.</p>
+      <form method="dialog"><button class="primary">Close</button></form>
+    </dialog>
+
+    <noscript>DepthLens needs JavaScript to draw the 3D scene.</noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

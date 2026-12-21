@@ -1,0 +1,200 @@
+/* The page is a photographer's grey card; the controls are a lens barrel, with the
+   depth slider marked like an engraved distance scale. */
+:root {
+  --card: #c3c8c6;
+  --card-light: #d9dddb;
+  --ink: #1b2226;
+  --barrel: #22292c;
+  --groove: #3a4448;
+  --engraving: #f1f3f0;
+  --engraving-dim: #b4bdbd;
+  --index: #f2c12e; /* the yellow index mark on a lens */
+  --alert: #8c1f14;
+  font-family: "Barlow", system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  background: var(--card);
+  overflow: hidden;
+}
+
+/* ---- The scene ---- */
+#stage {
+  position: relative;
+  min-height: 0;
+  background: radial-gradient(ellipse at 50% 45%, var(--card-light), var(--card) 70%);
+}
+#view { position: absolute; inset: 0; overflow: hidden; }
+#scene { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#scene:active { cursor: grabbing; }
+
+header { position: absolute; top: 1.5rem; left: 1.75rem; max-width: 12.5rem; pointer-events: none; text-shadow: 0 0 8px var(--card-light), 0 0 3px var(--card-light); }
+h1 { font-size: 2.25rem; font-weight: 600; line-height: 1; letter-spacing: -0.02em; margin-bottom: 0.5rem; }
+.touch { display: none; }
+@media (pointer: coarse) {
+  .touch { display: inline; }
+  .mouse { display: none; }
+}
+#how { position: absolute; top: 1.5rem; right: 1.75rem; }
+
+/* Fades in while the user has the scene turned */
+#gap-note {
+  position: absolute;
+  left: 1.75rem;
+  bottom: 1.25rem;
+  max-width: 12.5rem;
+  font-size: 0.875rem;
+  color: #414b4f;
+  text-shadow: 0 0 8px var(--card-light), 0 0 3px var(--card-light);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0.4s;
+}
+#gap-note.shown { opacity: 1; visibility: visible; }
+
+#status {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25rem;
+  translate: -50% 0;
+  width: min(26rem, calc(100% - 2rem));
+  padding: 0.75rem 1rem;
+  background: var(--engraving);
+  border-radius: 4px;
+  font-weight: 500;
+}
+#status.error { color: var(--alert); }
+progress { appearance: none; display: block; width: 100%; height: 6px; margin-top: 0.5rem; border: 0; background: var(--card); accent-color: var(--ink); }
+progress::-webkit-progress-bar { background: var(--card); }
+progress::-webkit-progress-value { background: var(--ink); }
+progress::-moz-progress-bar { background: var(--ink); }
+progress:indeterminate {
+  background: linear-gradient(90deg, var(--ink) 0 30%, var(--card) 30%) 0 0 / 200% 100%;
+  animation: waiting 1.2s linear infinite alternate;
+}
+progress:indeterminate::-webkit-progress-bar { background: transparent; }
+@keyframes waiting { from { background-position: 0 0; } to { background-position: -140% 0; } }
+
+/* ---- The lens barrel ---- */
+#barrel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(14rem, 26rem) auto;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 3rem;
+  padding: 1.75rem 1.75rem max(1rem, env(safe-area-inset-bottom));
+  background: var(--barrel);
+  color: var(--engraving);
+}
+/* The ribbed grip of a focus ring */
+#barrel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: repeating-linear-gradient(90deg, var(--groove) 0 5px, #11171a 5px 9px);
+}
+
+.ring { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 1rem; }
+.ring label { font-weight: 500; }
+.scale { grid-column: 2; display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--engraving-dim); }
+.scale span { flex: 1; text-align: center; }
+.scale span:first-child { text-align: left; }
+.scale span:last-child { text-align: right; }
+
+input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 2.25rem;
+  background:
+    linear-gradient(90deg, var(--engraving-dim) 2px, transparent 0) 4px 100% / calc((100% - 10px) / 20) 8px repeat-x,
+    linear-gradient(var(--groove), var(--groove)) 0 50% / 100% 2px no-repeat;
+  cursor: ew-resize;
+  touch-action: none;
+}
+input[type="range"]::-webkit-slider-thumb { appearance: none; width: 10px; height: 2.25rem; background: var(--index); border: 3px solid var(--barrel); border-width: 0 3px; box-sizing: border-box; outline: 0; }
+input[type="range"]::-moz-range-thumb { width: 4px; height: 2.25rem; background: var(--index); border: solid var(--barrel); border-width: 0 3px; border-radius: 0; }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.625rem; }
+button { font: inherit; font-weight: 500; color: inherit; cursor: pointer; }
+button:disabled, input:disabled { opacity: 0.45; cursor: default; }
+.actions button, .quiet, dialog .primary {
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--engraving-dim);
+  border-radius: 3px;
+  background: transparent;
+}
+.actions button:not(:disabled, .primary, [aria-pressed="true"]):hover { background: var(--groove); }
+.actions button[aria-pressed="true"] { background: var(--engraving); color: var(--ink); }
+.actions .primary, dialog .primary { background: var(--index); border-color: var(--index); color: var(--ink); font-weight: 600; }
+.quiet { border-color: var(--ink); background: var(--card); }
+.quiet:hover { background: var(--card-light); }
+
+.notes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.125rem 1.25rem; font-size: 0.9375rem; color: var(--engraving-dim); }
+.notes strong { font-weight: 600; color: var(--engraving); }
+.link { padding: 0; border: 0; background: none; color: var(--index); text-decoration: underline; text-underline-offset: 3px; }
+
+:focus-visible { outline: 3px solid var(--index); outline-offset: 2px; }
+#scene:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+.quiet:focus-visible { outline-color: var(--ink); }
+
+/* ---- How it works ---- */
+dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 1.75rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--engraving);
+  color: var(--ink);
+  overflow: auto;
+}
+dialog::backdrop { background: rgb(27 34 38 / 0.6); }
+dialog h2 { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.75rem; }
+dialog ol { padding-left: 1.25rem; }
+dialog li, dialog p { margin-bottom: 0.75rem; }
+
+/* ---- Phones and narrow windows ---- */
+@media (max-width: 60rem) {
+  #barrel { grid-template-columns: minmax(0, 1fr); gap: 0.875rem; }
+  .actions { justify-content: stretch; }
+  .actions button { flex: 1 1 auto; }
+}
+@media (max-width: 34rem) {
+  #stage { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  header { position: static; padding: 1rem 1rem 0; max-width: none; }
+  #view { position: relative; inset: auto; grid-row: 2; }
+  #gap-note { position: static; grid-row: 3; max-width: none; padding: 0 1rem 0.625rem; }
+  h1 { font-size: 1.75rem; margin-bottom: 0.75rem; }
+  #how { top: 0.75rem; right: 1rem; padding: 0 0.875rem; }
+  #barrel { padding-inline: 1rem; }
+  .actions { display: grid; grid-template-columns: auto 1fr; }
+  .actions button { padding: 0 0.5rem; }
+  .actions button:not(.primary) { font-size: 0.9375rem; white-space: nowrap; }
+  .actions .primary { grid-column: 1 / -1; order: -1; min-height: 3rem; }
+}
+/* A phone held sideways: keep the scene big */
+@media (max-height: 30rem) and (min-width: 34.01rem) {
+  header p, .scale { display: none; }
+  #barrel { grid-template-columns: minmax(8rem, 1fr) auto; gap: 0.25rem 1rem; padding-top: 1rem; }
+  .ring label { display: none; }
+  .ring { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress:indeterminate { animation: none; }
+}
