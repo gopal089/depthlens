@@ -53,10 +53,10 @@ real Vision Pro.
 
 [Watch the 30-second video](docs/demo/visionos-simulator.mp4) (real time, from launch)
 
-**Web demo** (`web/`). The same pipeline in a browser: rotate the sample scene straight
-away, or try your own photo, which never leaves your device.
+**Web demo: [gopal089.github.io/depthlens](https://gopal089.github.io/depthlens/)**
 
-> **TODO (Gopal):** add the link here once it is deployed.
+The same pipeline in a browser (`web/`): rotate the sample scene straight away, or try
+your own photo, which never leaves your device.
 
 ## Results
 
