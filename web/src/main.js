@@ -8,7 +8,8 @@ import { paintDepth } from "./colormap.js";
 import { buildMesh, normalizeDepth, resizeDepth, STRIDE } from "./depth-mesh.js";
 import { Viewer } from "./viewer.js";
 
-const SAMPLE = { photo: "/sample/home_office.png", depth: "/sample/home_office_depth_554x554.f32", width: 554, height: 554 };
+const BASE = import.meta.env.BASE_URL; // the site may live in a folder, such as /depthlens/ on GitHub Pages
+const SAMPLE = { photo: `${BASE}sample/home_office.png`, depth: `${BASE}sample/home_office_depth_554x554.f32`, width: 554, height: 554 };
 const MAX_GRID_SIDE = 640; // depth map size for uploads: at most 320 x 320 points
 const MAX_TEXTURE_SIDE = 2048; // photo detail on the mesh
 const ENGINES = { webgpu: "WebGPU (graphics chip)", wasm: "WASM (processor)" };

@@ -229,8 +229,9 @@ otherwise on WASM (27 MB, 8-bit weights, slower and with rougher edges).
 `web/src/depth-mesh.js` uses the same constants as Python. From the same depth map both
 give 76,402 vertices, 149,177 triangles and 3,175 cut.
 
-`render.yaml` hosts it as a free Render static site: in Render choose **New > Blueprint**
-and pick this repository.
+Every push to `main` that changes `web/` is tested, built and published to GitHub Pages by
+`.github/workflows/pages.yml` (static files only). `render.yaml` is an unused alternative
+for hosting it on Render.
 
 ## Tech stack
 
