@@ -45,7 +45,18 @@ flowchart LR
 
 ## Demo
 
-> **TODO (Gopal):** add your screen recording / video link here.
+**visionOS app.** The app runs the depth model on a bundled photo, builds the mesh in
+Swift and shows it in a volume. Recorded in the visionOS 27.3 *simulator*, not on a
+real Vision Pro.
+
+[![The DepthLens visionOS app in the simulator: a room made from one photo turns left and right](docs/demo/visionos-simulator.gif)](docs/demo/visionos-simulator.mp4)
+
+[Watch the 30-second video](docs/demo/visionos-simulator.mp4) (real time, from launch)
+
+**Web demo** (`web/`). The same pipeline in a browser: rotate the sample scene straight
+away, or try your own photo, which never leaves your device.
+
+> **TODO (Gopal):** add the link here once it is deployed.
 
 ## Results
 
@@ -200,6 +211,27 @@ Debug builds can print the depth and mesh numbers to the console when launched w
 xcrun simctl launch --console-pty booted com.gopal.DepthLens -selfCheck
 ```
 
+### 4. Web demo (Node 22.12 or newer)
+
+```bash
+cd web
+npm ci
+npm run dev    # then open the address it prints
+npm test       # checks the JavaScript mesh against Python
+```
+
+The page opens with `samples/home_office.png` and its precomputed depth, so no model is
+needed for the first view. For your own photo it downloads
+[Depth Anything V2 Small (ONNX)](https://huggingface.co/onnx-community/depth-anything-v2-small)
+once and runs it with Transformers.js: on WebGPU when the browser has it (50 or 99 MB),
+otherwise on WASM (27 MB, 8-bit weights, slower and with rougher edges).
+
+`web/src/depth-mesh.js` uses the same constants as Python. From the same depth map both
+give 76,402 vertices, 149,177 triangles and 3,175 cut.
+
+`render.yaml` hosts it as a free Render static site: in Render choose **New > Blueprint**
+and pick this repository.
+
 ## Tech stack
 
 - **Python 3.12**: PyTorch 2.16 (mps), Hugging Face transformers 5.27.1, NumPy,
@@ -207,13 +239,14 @@ xcrun simctl launch --console-pty booted com.gopal.DepthLens -selfCheck
 - **Model**: Depth Anything V2 Small (about 24.8 M parameters)
 - **Core ML conversion**: coremltools 9.0 with torch 2.7.0 and NumPy 2.3.5 in a
   separate environment
+- **Web demo**: plain JavaScript, three.js, Transformers.js (WebGPU / WASM), Vite
 - **App**: Swift, SwiftUI, RealityKit, visionOS 27.3, Xcode 27.3
 
 ## What I'd do next
 
 - Test on a real Vision Pro: check that `.all` (Neural Engine) gives correct depth
   there, and measure it.
-- Let the user pick their own photo, and handle non-square photos without
+- Let the user pick their own photo in the visionOS app, and handle non-square photos without
   stretching.
 - Try a metric-depth model so distances are in real metres.
 - Fill holes behind objects (for example with image inpainting).

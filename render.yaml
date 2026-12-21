@@ -1,0 +1,30 @@
+# Render Blueprint: hosts the web demo (web/) as a free static site.
+# Nothing runs on a server; Render only builds the files and serves them.
+services:
+  - type: web
+    name: depthlens
+    runtime: static
+    rootDir: web # commands run here, so the Python requirements are never installed
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist # relative to rootDir, so this is web/dist
+    buildFilter:
+      paths:
+        - web/** # changes to the Python or Swift code do not trigger a rebuild
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SKIP_INSTALL_DEPS # the build command already runs npm ci
+        value: "true"
+    headers:
+      # These two let the browser use several processor cores (WASM threads).
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin
+      - path: /*
+        name: Cross-Origin-Embedder-Policy
+        value: require-corp
+      # Built files have a fingerprint in their name, so browsers may keep them.
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
