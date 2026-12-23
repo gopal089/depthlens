@@ -131,6 +131,8 @@ weight, on one Apple M5 Mac with 9 photos.
   version in the app today. It is about 6% faster on the Neural Engine setting, but needs 7 MB
   more memory. The app still uses int8.
 
+Speed and memory were measured in Python on the Mac, not inside the app or on a Vision Pro.
+
 [Read the full report](docs/compression-study.md), with the chart, all the numbers and the limits.
 
 ## Limitations
