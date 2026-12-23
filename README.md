@@ -118,6 +118,21 @@ benchmarks above.
 | Core ML depth, first run on launch (incl. the `.all` attempt, model reload and `.cpuOnly` retry) | 1,506 ms |
 | Mesh build in Swift (off the main thread) | 97–138 ms |
 
+### How small can the depth model get?
+
+I compared six Core ML versions of the depth model, from 16 bits down to 4 bits per
+weight, on one Apple M5 Mac with 9 photos.
+
+- **8 bits works.** Both 8-bit versions are half the size (25 MB instead of 50 MB) and give
+  almost the same depth as the original model.
+- **Fewer bits did not work.** The 6-bit version and both 4-bit versions failed the accuracy
+  limit.
+- **Recommended: the 8-bit palette version.** It is almost exactly the same size as int8, the
+  version in the app today. It is about 6% faster on the Neural Engine setting, but needs 7 MB
+  more memory. The app still uses int8.
+
+[Read the full report](docs/compression-study.md), with the chart, all the numbers and the limits.
+
 ## Limitations
 
 - **Relative depth.** The model says what is nearer or farther, not how many
