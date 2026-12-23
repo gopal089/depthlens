@@ -25,6 +25,9 @@ models/
 # Generated results (depth maps, meshes, etc.)
 outputs/
 
+# Photos for the Core ML compression study (may be personal, so never committed)
+samples/study/
+
 # Claude Code local settings (machine-specific)
 .claude/
 
